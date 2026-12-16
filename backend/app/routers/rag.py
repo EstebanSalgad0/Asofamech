@@ -19,6 +19,7 @@ from ..rag_file_loader import clean_document_text, extract_text_from_upload
 from ..rag_utils import (
     CHUNK_MAX_TOKENS,
     CHUNK_OVERLAP_TOKENS,
+    RAG_CONTEXT_MAX_CHARS,
     RagHit,
     chunk_text,
     cosine_similarity,
@@ -329,6 +330,9 @@ def retrieve_rag_hits(
                         tags=row["tags"] or "",
                         score=score,
                         snippet=make_snippet(row["chunk_content"], query),
+                        context=make_snippet(
+                            row["chunk_content"], query, max_chars=RAG_CONTEXT_MAX_CHARS
+                        ),
                         chunk_id=int(row["chunk_id"]),
                         chunk_index=int(row["chunk_index"]),
                         provider=provider,
@@ -385,6 +389,7 @@ def retrieve_rag_hits(
                 tags=chunk.document.tags or "",
                 score=round(float(score), 6),
                 snippet=make_snippet(chunk.content, query),
+                context=make_snippet(chunk.content, query, max_chars=RAG_CONTEXT_MAX_CHARS),
                 chunk_id=chunk.id,
                 chunk_index=chunk.chunk_index,
                 provider=chunk.embedding_provider or embedding.provider,
@@ -397,7 +402,13 @@ def retrieve_rag_hits(
     return _apply_relative_margin(hits)
 
 
-def build_rag_context(hits: list[RagHit]) -> str:
+def build_rag_context(hits: list[RagHit], extended: bool = False) -> str:
+    """Arma el bloque de fuentes del prompt.
+
+    extended=True entrega al modelo hasta RAG_CONTEXT_MAX_CHARS por fuente en
+    vez del snippet corto; solo debe usarlo quien controla el tamano del prompt
+    (el chat, con _build_prompt_with_budget).
+    """
     if not hits:
         return ""
 
@@ -419,7 +430,7 @@ def build_rag_context(hits: list[RagHit]) -> str:
         )
         blocks.append(
             f"Fuente {idx}: {hit.title}{tags}{source}{fragment}\n"
-            f"Extracto: {hit.snippet}"
+            f"Extracto: {(hit.context or hit.snippet) if extended else hit.snippet}"
         )
     return "\n\n".join(blocks)
 

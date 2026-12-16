@@ -22,7 +22,7 @@ services:
         INSTALL_RAG_NEURAL: "true"
     container_name: asofamech_backend
     environment:
-      - DATABASE_URL=postgresql://app_user:app_pass@db:5432/app_db
+      - DATABASE_URL=postgresql+psycopg2://app_user:app_pass@db:5432/app_db
       - OLLAMA_URL=http://ollama:11434
       - LLM_MODEL=${LLM_MODEL:-llama3.1:8b}
       # Proveedor generativo. Valor inicial: una vez guardado desde el panel de

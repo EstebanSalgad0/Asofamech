@@ -227,6 +227,7 @@ async def _classify_medical_scope(
     question: str,
     settings: LLMSettings,
     db: Session | None = None,
+    num_ctx: int = 4096,
 ) -> str:
     if _is_greeting_only(question):
         return SCOPE_MEDICAL
@@ -241,7 +242,10 @@ async def _classify_medical_scope(
         # El clasificador solo emite un JSON de dos campos: mas tokens no
         # mejoran la decision y encarecen cada consulta del estudiante.
         max_tokens=120,
-        num_ctx=2048,
+        # Misma ventana que la respuesta del chat: en Ollama, cambiar num_ctx
+        # entre llamadas obliga a recargar el modelo completo (~5 GB) y cada
+        # pregunta pagaba dos recargas.
+        num_ctx=num_ctx,
         json_mode=True,
         db=db,
         feature="chat_scope",
@@ -396,7 +400,7 @@ def _build_prompt_with_budget(
 ) -> tuple[str, list]:
     selected_hits = list(rag_hits)
     while True:
-        rag_context = build_rag_context(selected_hits)
+        rag_context = build_rag_context(selected_hits, extended=True)
         prompt = _build_system_prompt(
             cases_context=cases_context,
             rag_context=rag_context,
@@ -410,7 +414,7 @@ def _build_prompt_with_budget(
     if len(prompt) > MAX_SYSTEM_PROMPT_CHARS and cases_context:
         prompt = _build_system_prompt(
             cases_context="",
-            rag_context=build_rag_context(selected_hits),
+            rag_context=build_rag_context(selected_hits, extended=True),
             rag_was_requested=rag_was_requested,
             scope_filter_enabled=scope_filter_enabled,
         )
@@ -461,7 +465,13 @@ async def chat(
 
         async with httpx.AsyncClient(timeout=settings.timeout) as client:
             if scope_filter_enabled:
-                scope = await _classify_medical_scope(client, user_text, settings, db=db)
+                scope = await _classify_medical_scope(
+                    client,
+                    user_text,
+                    settings,
+                    db=db,
+                    num_ctx=_config_int(config, "chat_num_ctx", 4096),
+                )
                 if scope == SCOPE_NON_MEDICAL:
                     return _chat_response(
                         OUT_OF_SCOPE_RESPONSE,

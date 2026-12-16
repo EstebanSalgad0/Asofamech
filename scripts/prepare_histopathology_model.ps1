@@ -154,7 +154,7 @@ try {
         Write-Warn "No se recreara backend por -SkipBackendRecreate; se usara el backend actualmente activo."
     } else {
         Write-Host "  Se usara un contenedor temporal. El token no queda guardado en el repositorio." -ForegroundColor Yellow
-        docker compose run --rm --no-deps --entrypoint python -e HISTO_HF_TOKEN backend -c $preparePython | Out-Host
+        $preparePython | docker compose run --rm --no-deps --entrypoint python -e HISTO_HF_TOKEN -T backend - | Out-Host
     }
 
     Write-Step 4 5 "Levantando backend sin token y validando estado"

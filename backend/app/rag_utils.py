@@ -14,6 +14,11 @@ STOPWORDS = {
 EMBEDDING_DIMENSIONS = 384
 CHUNK_MAX_TOKENS = 180
 CHUNK_OVERLAP_TOKENS = 40
+# Texto del fragmento que se entrega al modelo en el chat. El snippet (520
+# caracteres) es solo una vista previa: si el dato pedido queda fuera de el, el
+# modelo lo inventa. Con 4 fuentes y el prompt base (~3.5k caracteres) este tope
+# deja margen para la respuesta dentro de chat_num_ctx=4096 tokens.
+RAG_CONTEXT_MAX_CHARS = 1600
 
 
 @dataclass(frozen=True)
@@ -28,6 +33,7 @@ class RagHit:
     provider: str = "local-hashing"
     source: str = ""
     document_type: str = "text"
+    context: str = ""
 
 
 def normalize_text(value: str) -> str:
